@@ -94,6 +94,7 @@ jobs:
           SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
           CODEX_CACHE_DIR: ${{ runner.temp }}/JXPagingView-Build
           JX_WARNINGS_AS_ERRORS: 'NO'
+          JX_TEST_LEGACY_FALLBACK: ${{ matrix.ios_version == '18.0' }}
         run: scripts/verify-release.sh "$SIMULATOR_ID" "$RUNNER_TEMP/diagnostics/release"
       - name: Delete dedicated Simulator
         if: ${{ always() && steps.simulator.outputs.id != '' }}
