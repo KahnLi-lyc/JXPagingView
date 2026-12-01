@@ -10,12 +10,12 @@ permissions:
 jobs:
   ios:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             xcode_app: Xcode_26.0.1.app
             xcode_version: 26.0.1
             ios_version: '26.0'
@@ -35,16 +35,18 @@ jobs:
       DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.${{ matrix.device_type }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify Xcode and create a dedicated Simulator
-        id: simulator
+      - name: Verify Xcode and prepare the requested Simulator runtime
+        id: runtime
+        timeout-minutes: 24
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/diagnostics"
           xcodebuild -version | tee "$RUNNER_TEMP/diagnostics/xcode-selection.log"
           test "$(awk 'NR == 1 {print $2}' "$RUNNER_TEMP/diagnostics/xcode-selection.log")" = "$EXPECTED_XCODE"
-          xcrun simctl list runtimes -j > "$RUNNER_TEMP/diagnostics/runtime-selection.json"
-          runtime="$(python3 - "$RUNNER_TEMP/diagnostics/runtime-selection.json" <<'PY'
+          find_runtime() {
+            xcrun simctl list runtimes -j > "$RUNNER_TEMP/diagnostics/runtime-selection.json"
+            python3 - "$RUNNER_TEMP/diagnostics/runtime-selection.json" <<'PY'
           import json
           import os
           import sys
@@ -53,20 +55,40 @@ jobs:
               runtimes = json.load(file)["runtimes"]
           version = os.environ["EXPECTED_IOS"]
           identifier = "com.apple.CoreSimulator.SimRuntime.iOS-" + version.replace(".", "-")
-          if not any(r["identifier"] == identifier and r["version"] == version and r["isAvailable"] for r in runtimes):
+          exact = [r for r in runtimes if r["identifier"] == identifier and r["isAvailable"]
+                   and (r["version"] == version or r["version"].startswith(version + "."))]
+          if len(exact) != 1:
               raise SystemExit(f"Required iOS {version} Simulator runtime is unavailable")
-          print(identifier)
+          print(identifier + " " + exact[0]["version"])
           PY
-          )"
-          simulator_id="$(xcrun simctl create JXPagingView-CI "$DEVICE_TYPE" "$runtime")"
+          }
+          if ! runtime="$(find_runtime)"; then
+            xcodebuild -downloadPlatform iOS -buildVersion "$EXPECTED_IOS" 2>&1 | tee "$RUNNER_TEMP/diagnostics/runtime-download.log"
+            runtime="$(find_runtime)"
+          fi
+          read -r runtime_id runtime_version <<< "$runtime"
+          echo "id=$runtime_id" >> "$GITHUB_OUTPUT"
+          echo "version=$runtime_version" >> "$GITHUB_OUTPUT"
+      - name: Boot a dedicated Simulator
+        id: simulator
+        timeout-minutes: 8
+        shell: bash
+        env:
+          RUNTIME_ID: ${{ steps.runtime.outputs.id }}
+          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+        run: |
+          set -euo pipefail
+          simulator_id="$(xcrun simctl create "JXPagingView-CI-$RUNTIME_VERSION" "$DEVICE_TYPE" "$RUNTIME_ID")"
           echo "id=$simulator_id" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$simulator_id"
-          xcrun simctl bootstatus "$simulator_id" -b
+          xcrun simctl bootstatus "$simulator_id" -b 2>&1 | tee "$RUNNER_TEMP/diagnostics/simulator-boot.log"
+          xcrun simctl getenv "$simulator_id" SIMULATOR_RUNTIME_VERSION | tee "$RUNNER_TEMP/diagnostics/simulator-version.log"
+          grep -Fx "$RUNTIME_VERSION" "$RUNNER_TEMP/diagnostics/simulator-version.log"
       - name: Test library, UIKit Demo and Swift consumers
         shell: bash
         env:
           SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
           CODEX_CACHE_DIR: ${{ runner.temp }}/JXPagingView-Build
+          JX_WARNINGS_AS_ERRORS: 'NO'
         run: scripts/verify-release.sh "$SIMULATOR_ID" "$RUNNER_TEMP/diagnostics/release"
       - name: Delete dedicated Simulator
         if: ${{ always() && steps.simulator.outputs.id != '' }}

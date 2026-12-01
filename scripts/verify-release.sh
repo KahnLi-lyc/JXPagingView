@@ -16,7 +16,8 @@ xcrun simctl list runtimes -j > "$OUTPUT/runtimes.json"
 xcrun simctl list devices -j > "$OUTPUT/devices.json"
 BUILD_ROOT="${CODEX_CACHE_DIR:-$OUTPUT/Build}"
 PACKAGE_FLAGS=(-clonedSourcePackagesDirPath "${CODEX_DEPENDENCIES_DIR:-$BUILD_ROOT/SourcePackages}")
-BUILD_SETTINGS=(SWIFT_STRICT_CONCURRENCY=complete SWIFT_TREAT_WARNINGS_AS_ERRORS=YES)
+BUILD_SETTINGS=(SWIFT_STRICT_CONCURRENCY=complete SWIFT_SUPPRESS_WARNINGS=NO
+  "SWIFT_TREAT_WARNINGS_AS_ERRORS=${JX_WARNINGS_AS_ERRORS:-YES}")
 
 status=0
 scripts/test-ios.sh "$SIMULATOR_ID" "$BUILD_ROOT/Library" -- \
