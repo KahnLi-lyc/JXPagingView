@@ -22,7 +22,7 @@ scripts/check-consumer.sh /tmp/fresh-consumer-output
 scripts/check-concurrency-diagnostics.sh /tmp/build.log
 ```
 
-`Fixtures/Consumer` 使用公开 import，独立 Swift 5、Swift 6 target，各自明确语言模式，依赖库保持 Swift 6。不要全局覆盖 SWIFT_VERSION 来伪造宿主兼容测试。CI 在托管 macOS 默认 Xcode 上创建专用设备，串行执行回归与宿主构建，保存完整日志和 xcresult。并发警告门禁不屏蔽 SDK／弃用诊断。
+`Fixtures/Consumer` 使用公开 import，独立 Swift 5、Swift 6 target，各自明确语言模式，依赖库保持 Swift 6。不要全局覆盖 SWIFT_VERSION 来伪造宿主兼容测试。3.0.0 的 CI 使用固定的 Xcode 26.0.1 与 16.0，创建专用设备并串行执行库、Demo 与宿主构建。实际版本与迁移示例见 [3.0.0 迁移指南](3.0.0-MIGRATION.md)。
 
 工具链下限声明不等于最低工具链已运行验证；实际设备、系统、编译器和托管 CI 结果以 VALIDATION.md 为准。
 

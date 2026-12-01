@@ -1,5 +1,5 @@
 > 自有 master 现面向 Swift 6.0+ 工具链、Swift 6 语言模式和 iOS 16+。
-> 升级前阅读 [Swift 6 迁移指南](docs/SWIFT6_MIGRATION.md)；原上游说明中的旧系统／工具链范围不再适用于当前 SPM 分发。
+> 3.0.0 增加 iOS 26 原生底栏的滚动边缘集成。升级见 [3.0.0 迁移指南](docs/3.0.0-MIGRATION.md)和 [Swift 6 迁移指南](docs/SWIFT6_MIGRATION.md)。
 
 # JXPagingView — Independently maintained SwiftPM fork
 
@@ -20,13 +20,13 @@ are intentionally absent from the maintained `master` distribution.
 ## Swift Package Manager
 
 Add `https://github.com/KahnLi-lyc/JXPagingView` and pin a reviewed full commit
-from `master`. Link product `JXPagingView`, then `import JXPagingView`.
+from `master` or select the fork’s 3.0.0 release. Link product `JXPagingView`, then `import JXPagingView`.
 The old `spm` branch is frozen for existing consumers. See the
 [branching guide](docs/BRANCHING.md) for maintenance and upstream updates.
 
-The package target uses `path: "Sources"`, `sources: ["JXPagingView"]`, Swift 5
+The package target uses `path: "Sources"`, `sources: ["JXPagingView"]`, Swift 6
 language mode, and copies `PrivacyInfo.xcprivacy` into its SwiftPM resource bundle.
-All five upstream Swift files remain under `Sources/JXPagingView`. The main
+The library sources live under `Sources/JXPagingView`. The main
 classes are `JXPagingView`, `JXPagingListContainerView`, `JXPagingListRefreshView`,
 and `JXPagingSmoothView`.
 
@@ -41,9 +41,8 @@ layout policy.
 Use Xcode with a dedicated booted iOS Simulator:
 
 ```sh
-scripts/test-ios.sh <simulator-uuid>
+scripts/verify-release.sh <simulator-uuid> <fresh-output-directory>
 ```
 
-The tests import the actual package, check its bundled privacy manifest, and
-exercise both list container types inside a parent with forced RTL semantics.
+Verification runs the SwiftPM tests, a UIKit Demo with a native tab bar, and both Swift language mode consumer fixtures.
 See [maintenance](docs/MAINTENANCE.md) and [recorded validation](docs/VALIDATION.md).

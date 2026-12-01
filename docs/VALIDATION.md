@@ -1,3 +1,36 @@
+# JXPagingView 3.0.0 验证（2026-12-01）
+
+本机使用 Xcode 27.2（27B52）、Apple Swift 6.4.2，专用设备为 iPhone 17 Pro、iOS 27.2（24B8117），UUID 为 `CFB86ED3-0A2A-44CA-A8C0-C27FAE026C2E`。
+
+## 原生底栏复现
+
+UIKit Demo 同时使用真实的 `UITabBarController` 和 `UINavigationController`，唯一包依赖是当前 checkout。禁用新接口的测试构建使用 `SWIFT_ACTIVE_COMPILATION_CONDITIONS=JX_PAGING_BASELINE`。手动 inset 为 34 pt 时，第二、三页滚到底后的末行底缘位于 y = 840 pt，底栏顶缘在 y = 791 pt，遮挡 49 pt。自动 inset 对照在同一 Simulator 上已能到达末行。
+
+## 本机结果
+
+- SwiftPM 通过 7 项，UIKit Demo 通过 4 项集成和 2 项 UI 测试，共 13 项通过、0 项失败。面向 iOS 16–25 的 1 项回退测试按系统版本跳过。
+- 通过 Swift 5 和 Swift 6 两种宿主语言模式构建及 Demo 隐私清单打包检查。Swift 源码和并发告警门禁通过。Xcode 记录 2 条 sysroot 诊断和 4 条 AppIntents 元数据诊断，部分 Demo 集成测试有 UIKit 布局及 appearance transition 日志。
+- 用例涵盖底栏显示和隐藏、多个页面的末行位置、栏下布局、点选和横滑、缓存复用以及宿主自行更新的设置。横滑用例通过实际 UIKit 几何验证第三页末行，结果包保留第三页与切回第二页的截图。iOS 27.2 的 XCUI 快照曾在第三页显示后继续枚举屏幕外的第二页，实际 VoiceOver 朗读待验证。
+- 最终日志及 xcresult 位于本任务证据目录的 `final-local/`，关闭集成后的复现材料位于 `red-opt-out/`。
+
+## 复验命令
+
+在 worktree 中运行，给证据目录使用新的子目录名。
+
+```sh
+python3 /Users/kahnli/.codex/scripts/cache_lifecycle.py run \
+  --repo /Users/kahnli/Desktop/SwiftLibraries/JXPagingView \
+  --build-root /Users/kahnli/Desktop/SwiftLibraries/JXPagingView/.build/jx-release-verification \
+  --task-id jxpagingview-3-0-0-tab-bar-scroll-edge \
+  --batch-id jxpagingview-3-0-0-release -- \
+  bash -c 'scripts/verify-release.sh "$1" "$CODEX_EVIDENCE_DIR/$2"' \
+  bash CFB86ED3-0A2A-44CA-A8C0-C27FAE026C2E parent-verification
+```
+
+CI 在 Xcode 26.0.1／iOS 26.0 和 Xcode 16.0／iOS 18.0 上运行同一入口。旧系统测试在新 Simulator 上显示为跳过。在克隆的 GitHub runner 执行后可通过矩阵中各自的诊断归档查询实际结果。
+
+---
+
 # Swift 6 维护验收（2026-10-29）
 
 本节为当前 SPM 分发结果；下方原始记录是历史基线，不代表当前仍采用 Swift 5。

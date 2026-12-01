@@ -8,6 +8,7 @@
 
 import UIKit
 
+/// 为内层列表的下拉刷新保留负偏移，并复用主分页视图的底栏配置。
 open class JXPagingListRefreshView: JXPagingView {
     private var lastScrollingListViewContentOffsetY: CGFloat = 0
 

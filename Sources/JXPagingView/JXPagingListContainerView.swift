@@ -105,6 +105,7 @@ extension JXPagingListContainerViewDelegate {
     func listContainerView(_ listContainerView: JXPagingListContainerView, listDidAppearAt index: Int) {}
 }
 
+/// 承载并按需加载横向分页中的列表视图或列表控制器。
 open class JXPagingListContainerView: UIView {
     public private(set) var type: JXPagingListContainerType
     public private(set) weak var dataSource: JXPagingListContainerViewDataSource?
@@ -136,6 +137,8 @@ open class JXPagingListContainerView: UIView {
         }
     }
     weak var delegate: JXPagingListContainerViewDelegate?
+    var onLayout: (() -> Void)?
+    var onVisibilityChange: ((Bool) -> Void)?
     public private(set) var currentIndex: Int = 0
     private var collectionView: UICollectionView!
     private var containerVC: JXPagingListContainerViewController!
@@ -147,6 +150,7 @@ open class JXPagingListContainerView: UIView {
         self.type = type
         super.init(frame: CGRect.zero)
 
+        accessibilityIdentifier = "JXPagingListContainerView"
         commonInit()
     }
 
@@ -160,12 +164,14 @@ open class JXPagingListContainerView: UIView {
         containerVC.view.backgroundColor = .clear
         addSubview(containerVC.view)
         containerVC.viewWillAppearClosure = {[weak self] in
+            self?.onVisibilityChange?(true)
             self?.listWillAppear(at: self?.currentIndex ?? 0)
         }
         containerVC.viewDidAppearClosure = {[weak self] in
             self?.listDidAppear(at: self?.currentIndex ?? 0)
         }
         containerVC.viewWillDisappearClosure = {[weak self] in
+            self?.onVisibilityChange?(false)
             self?.listWillDisappear(at: self?.currentIndex ?? 0)
         }
         containerVC.viewDidDisappearClosure = {[weak self] in
@@ -206,7 +212,7 @@ open class JXPagingListContainerView: UIView {
             collectionView.bounces = false
             collectionView.dataSource = self
             collectionView.delegate = self
-            collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
+            collectionView.register(JXPagingListCell.self, forCellWithReuseIdentifier: "cell")
             if #available(iOS 10.0, *) {
                 collectionView.isPrefetchingEnabled = false
             }
@@ -216,6 +222,9 @@ open class JXPagingListContainerView: UIView {
             containerVC.view.addSubview(collectionView)
             //让外部统一访问scrollView
             scrollView = collectionView
+        }
+        if scrollView.accessibilityIdentifier == nil {
+            scrollView.accessibilityIdentifier = "JXPagingListContainerView.horizontalScrollView"
         }
     }
 
@@ -235,6 +244,7 @@ open class JXPagingListContainerView: UIView {
         super.layoutSubviews()
 
         guard let dataSource = dataSource else { return }
+        defer { onLayout?() }
         containerVC.view.frame = bounds
         if type == .scrollView {
             if scrollView.frame == CGRect.zero || scrollView.bounds.size != bounds.size {
@@ -269,6 +279,7 @@ open class JXPagingListContainerView: UIView {
     public func scrolling(from leftIndex: Int, to rightIndex: Int, percent: CGFloat, selectedIndex: Int) {
     }
 
+    /// 通知容器外部选择器切换了列表，并触发对应的出现和消失回调。
     public func didClickSelectedItem(at index: Int) {
         guard checkIndexValid(index) else {
             return
@@ -283,6 +294,7 @@ open class JXPagingListContainerView: UIView {
         }
     }
 
+    /// 移除已装载的列表，并按当前索引重新装载列表。
     public func reloadData() {
         guard let dataSource = dataSource else { return }
         if currentIndex < 0 || currentIndex >= dataSource.numberOfLists(in: self) {
@@ -421,7 +433,7 @@ open class JXPagingListContainerView: UIView {
     private func checkIndexValid(_ index: Int) -> Bool {
         guard let dataSource = dataSource else { return false }
         let count = dataSource.numberOfLists(in: self)
-        if count <= 0 || index >= count {
+        if index < 0 || index >= count {
             return false
         }
         return true
@@ -461,6 +473,7 @@ extension JXPagingListContainerView: UICollectionViewDataSource, UICollectionVie
 
     public func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "cell", for: indexPath)
+        (cell as? JXPagingListCell)?.updateAccessibilityIdentifier("JXPagingListContainerView.cell.\(indexPath.item)")
         cell.contentView.backgroundColor = listCellBackgroundColor
         cell.contentView.subviews.forEach { $0.removeFromSuperview() }
         let list = validListDict[indexPath.item]
@@ -475,15 +488,17 @@ extension JXPagingListContainerView: UICollectionViewDataSource, UICollectionVie
         return cell
     }
 
+    public func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        onLayout?()
+    }
+
     public func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         return bounds.size
     }
 
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
         delegate?.listContainerViewDidScroll(self)
-        guard scrollView.isTracking || scrollView.isDragging else {
-            return
-        }
+        guard scrollView.bounds.width > 0, scrollView.isTracking || scrollView.isDragging else { return }
         let percent = scrollView.contentOffset.x/scrollView.bounds.size.width
         let maxCount = Int(round(scrollView.contentSize.width/scrollView.bounds.size.width))
         var leftIndex = Int(floor(Double(percent)))
@@ -526,16 +541,38 @@ extension JXPagingListContainerView: UICollectionViewDataSource, UICollectionVie
         listDidAppearOrDisappear(scrollView: scrollView)
     }
 
-    public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        //滑动到一半又取消滑动处理
-        if willAppearIndex != -1 || willDisappearIndex != -1 {
-            listWillDisappear(at: willAppearIndex)
-            listWillAppear(at: willDisappearIndex)
-            listDidDisappear(at: willAppearIndex)
-            listDidAppear(at: willDisappearIndex)
-            willDisappearIndex = -1
-            willAppearIndex = -1
+    /// 根据减速后的实际页面完成切换，或在取消时恢复当前页的出现状态。
+    private func finishDragging(_ scrollView: UIScrollView) {
+        let appearingIndex = willAppearIndex
+        let disappearingIndex = willDisappearIndex
+        willAppearIndex = -1
+        willDisappearIndex = -1
+
+        let width = scrollView.bounds.width
+        guard width > 0 else { return }
+        let settledIndex = Int((scrollView.contentOffset.x / width).rounded())
+        guard checkIndexValid(settledIndex) else { return }
+
+        if appearingIndex != settledIndex, appearingIndex >= 0 {
+            listWillDisappear(at: appearingIndex)
+            listDidDisappear(at: appearingIndex)
         }
+        if settledIndex == currentIndex {
+            if disappearingIndex == currentIndex {
+                listWillAppear(at: currentIndex)
+                listDidAppear(at: currentIndex)
+            }
+            return
+        }
+
+        if disappearingIndex != currentIndex { listWillDisappear(at: currentIndex) }
+        if appearingIndex != settledIndex { listWillAppear(at: settledIndex) }
+        listDidDisappear(at: currentIndex)
+        listDidAppear(at: settledIndex)
+    }
+
+    public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        finishDragging(scrollView)
         delegate?.listContainerViewDidEndScrolling(self)
     }
 
@@ -545,6 +582,7 @@ extension JXPagingListContainerView: UICollectionViewDataSource, UICollectionVie
 
     public func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate {
+            finishDragging(scrollView)
             delegate?.listContainerViewDidEndScrolling(self)
         }
     }

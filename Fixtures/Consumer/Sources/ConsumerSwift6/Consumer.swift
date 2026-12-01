@@ -80,6 +80,9 @@ final class CustomMainTableView: JXPagingMainTableView {}
 public func makeConsumerViews() -> [UIView] {
     let delegate = PagingDelegate()
     let paging = CustomPagingView(delegate: delegate)
+    let host = UIViewController()
+    paging.setTabBarScrollEdgeHost(host)
+    paging.setTabBarScrollEdgeHost(nil)
     let smooth = CustomSmoothView(dataSource: delegate)
     smooth.delegate = delegate
     paging.mainTableView.gestureDelegate = delegate

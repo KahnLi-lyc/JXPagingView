@@ -73,6 +73,7 @@ public extension JXPagingViewDelegate {
     func scrollViewClassInListContainerView(in pagingView: JXPagingView) -> AnyClass? { nil }
 }
 
+/// 协调外层表头的垂直滚动和内层列表的横向分页。
 open class JXPagingView: UIView {
     /// 需要和categoryView.defaultSelectedIndex保持一致
     public var defaultSelectedIndex: Int = 0 {
@@ -103,6 +104,8 @@ open class JXPagingView: UIView {
     private let cellIdentifier = "cell"
     private let listContainerType: JXPagingListContainerType
     private var listCache = [String:JXPagingViewListViewDelegate]()
+    private var tabBarScrollEdge: JXPagingTabBarScrollEdge?
+    private var isTabBarScrollEdgeSuspended = false
 
     public init(delegate: JXPagingViewDelegate, listContainerType: JXPagingListContainerType = .collectionView) {
         self.delegate = delegate
@@ -110,6 +113,14 @@ open class JXPagingView: UIView {
         super.init(frame: CGRect.zero)
 
         listContainerView.delegate = self
+        listContainerView.onLayout = { [weak self] in self?.updateTabBarScrollEdge() }
+        listContainerView.onVisibilityChange = { [weak self] visible in
+            guard let self else { return }
+            self.isTabBarScrollEdgeSuspended = !visible
+            self.updateTabBarScrollEdge()
+        }
+        accessibilityIdentifier = "JXPagingView"
+        mainTableView.accessibilityIdentifier = "JXPagingView.mainTable"
 
         mainTableView.showsVerticalScrollIndicator = false
         mainTableView.showsHorizontalScrollIndicator = false
@@ -140,9 +151,55 @@ open class JXPagingView: UIView {
             mainTableView.frame = bounds
             mainTableView.reloadData()
         }
+        updateTabBarScrollEdge()
     }
 
+    open override var isHidden: Bool {
+        didSet {
+            if oldValue != isHidden { updateTabBarScrollEdge() }
+        }
+    }
+
+    open override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateTabBarScrollEdge()
+    }
+
+    open override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        updateTabBarScrollEdge()
+    }
+
+    /// 将当前纵向列表设为宿主控制器的底边滚动视图，并补偿可见原生底栏造成的遮挡。
+    ///
+    /// 在 iOS 26 及以上生效。底部补偿叠加在宿主已有的 `contentInset.bottom` 上，
+    /// 并扣除 UIKit 已提供的底部调整。列表布局可继续延伸到原生底栏下方。
+    ///
+    /// - Parameter viewController: 包含本分页视图的控制器。传入 `nil` 停用并归还仍由库管理的设置。
+    public func setTabBarScrollEdgeHost(_ viewController: UIViewController?) {
+        guard #available(iOS 26.0, *) else { return }
+        if let viewController, tabBarScrollEdge?.isConfigured(for: viewController) == true {
+            updateTabBarScrollEdge()
+            return
+        }
+        tabBarScrollEdge?.suspend()
+        tabBarScrollEdge = viewController.map { JXPagingTabBarScrollEdge(host: $0) }
+        updateTabBarScrollEdge()
+    }
+
+    func updateTabBarScrollEdge() {
+        guard #available(iOS 26.0, *), let tabBarScrollEdge else { return }
+        if isTabBarScrollEdgeSuspended || isHidden {
+            tabBarScrollEdge.suspend()
+            return
+        }
+        let list = validListDict[listContainerView.currentIndex]?.listScrollView()
+        tabBarScrollEdge.update(in: self, list: list)
+    }
+
+    /// 重载列表并按业务标识复用仍存在的缓存页。
     open func reloadData() {
+        if #available(iOS 26.0, *) { tabBarScrollEdge?.suspend() }
         currentList = nil
         currentScrollingListView = nil
         validListDict.removeAll()
@@ -169,6 +226,7 @@ open class JXPagingView: UIView {
         listContainerView.reloadData()
     }
 
+    /// 在表头的业务高度变化后重新布局，可选用动画保持滚动衔接。
     open func resizeTableHeaderViewHeight(animatable: Bool = false, duration: TimeInterval = 0.25, curve: UIView.AnimationCurve = .linear) {
         guard let delegate = delegate else { return }
         if animatable {
@@ -195,6 +253,7 @@ open class JXPagingView: UIView {
         }
     }
 
+    /// 协调内层列表的偏移，在表头吸顶前保持列表位于起点。
     open func preferredProcessListViewDidScroll(scrollView: UIScrollView) {
         if (mainTableView.contentOffset.y < mainTableViewMaxContentOffsetY()) {
             //mainTableView的header还没有消失，让listScrollView一直为0
@@ -212,6 +271,7 @@ open class JXPagingView: UIView {
         }
     }
 
+    /// 协调外层表头滚动，在当前列表滚动时保持吸顶位置。
     open func preferredProcessMainTableViewDidScroll(_ scrollView: UIScrollView) {
         guard let currentScrollingListView = currentScrollingListView else { return }
         if (currentScrollingListView.contentOffset.y > minContentOffsetYInListScrollView(currentScrollingListView)) {
@@ -239,6 +299,7 @@ open class JXPagingView: UIView {
         guard let delegate = delegate else { return }
         let tableHeaderView = delegate.tableHeaderView(in: self)
         let containerView = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: CGFloat(delegate.tableHeaderViewHeight(in: self))))
+        containerView.accessibilityIdentifier = "JXPagingView.headerContainer"
         containerView.addSubview(tableHeaderView)
         tableHeaderView.translatesAutoresizingMaskIntoConstraints = false
         let top = NSLayoutConstraint(item: tableHeaderView, attribute: .top, relatedBy: .equal, toItem: containerView, attribute: .top, multiplier: 1, constant: 0)
@@ -309,6 +370,7 @@ extension JXPagingView: UITableViewDataSource, UITableViewDelegate {
 
     open func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: cellIdentifier, for: indexPath)
+        cell.accessibilityIdentifier = cell.accessibilityIdentifier ?? "JXPagingView.listContainerCell"
         cell.selectionStyle = .none
         cell.backgroundColor = UIColor.clear
         if listContainerView.superview != cell.contentView {
@@ -409,7 +471,7 @@ extension JXPagingView: JXPagingListContainerViewDataSource {
         }
         validListDict[index] = list!
         list?.listViewDidScrollCallback { [weak self, weak list] scrollView in
-            guard let self, let list,
+            guard let self, let list, self.tabBarScrollEdge?.isWritingListInset != true,
                   self.validListDict.values.contains(where: { $0 === list }),
                   list.listScrollView() === scrollView else { return }
             self.currentList = list
@@ -427,16 +489,26 @@ extension JXPagingView: JXPagingListContainerViewDataSource {
 }
 
 extension JXPagingView: JXPagingListContainerViewDelegate {
+    func listContainerViewDidScroll(_ listContainerView: JXPagingListContainerView) {
+        guard tabBarScrollEdge != nil else { return }
+        let scrollView = listContainerView.scrollView!
+        if !scrollView.isDragging && !scrollView.isDecelerating {
+            updateTabBarScrollEdge()
+        }
+    }
+
     public func listContainerViewWillBeginDragging(_ listContainerView: JXPagingListContainerView) {
         mainTableView.isScrollEnabled = false
     }
 
     public func listContainerViewDidEndScrolling(_ listContainerView: JXPagingListContainerView) {
         mainTableView.isScrollEnabled = true
+        updateTabBarScrollEdge()
     }
 
     public func listContainerView(_ listContainerView: JXPagingListContainerView, listDidAppearAt index: Int) {
         currentScrollingListView = validListDict[index]?.listScrollView()
+        updateTabBarScrollEdge()
         for listItem in validListDict.values {
             if listItem === validListDict[index] {
                 listItem.listScrollView().scrollsToTop = true

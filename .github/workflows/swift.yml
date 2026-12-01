@@ -9,81 +9,78 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            xcode_app: Xcode_26.0.1.app
+            xcode_version: 26.0.1
+            ios_version: '26.0'
+            device_type: iPhone-17-Pro
+            artifact: JXPagingView-xcode-26-0-1-ios-26-0
+          - runner: macos-15
+            xcode_app: Xcode_16.app
+            xcode_version: '16.0'
+            ios_version: '18.0'
+            device_type: iPhone-16-Pro
+            artifact: JXPagingView-xcode-16-0-ios-18-0
     env:
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode_app }}/Contents/Developer
       XCODEBUILD_JOBS: 2
+      EXPECTED_XCODE: ${{ matrix.xcode_version }}
+      EXPECTED_IOS: ${{ matrix.ios_version }}
+      DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.${{ matrix.device_type }}
     steps:
       - uses: actions/checkout@v4
-      - name: Record hosted runner toolchain
-        run: |
-          mkdir -p "$RUNNER_TEMP/diagnostics"
-          xcodebuild -version | tee "$RUNNER_TEMP/diagnostics/xcode-version.log"
-          xcrun swift --version | tee "$RUNNER_TEMP/diagnostics/swift-version.log"
-          xcrun simctl list runtimes -j > "$RUNNER_TEMP/diagnostics/runtimes.json"
-      - name: Create a dedicated Simulator
+      - name: Verify Xcode and create a dedicated Simulator
         id: simulator
         shell: bash
         run: |
-          simulator_id="$(python3 - <<'PYTHON'
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/diagnostics"
+          xcodebuild -version | tee "$RUNNER_TEMP/diagnostics/xcode-selection.log"
+          test "$(awk 'NR == 1 {print $2}' "$RUNNER_TEMP/diagnostics/xcode-selection.log")" = "$EXPECTED_XCODE"
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/diagnostics/runtime-selection.json"
+          runtime="$(python3 - "$RUNNER_TEMP/diagnostics/runtime-selection.json" <<'PY'
           import json
-          import subprocess
-          def simctl(*args):
-              return subprocess.check_output(["xcrun", "simctl", *args], text=True)
-          runtimes = json.loads(simctl("list", "runtimes", "-j"))["runtimes"]
-          ios = [r for r in runtimes if r.get("isAvailable") and ".iOS-" in r["identifier"]]
-          runtime = max(ios, key=lambda r: tuple(map(int, r["version"].split("."))))
-          devices = json.loads(simctl("list", "devices", "available", "-j"))["devices"].get(runtime["identifier"], [])
-          phones = [d for d in devices if d["name"].startswith("iPhone") and d.get("deviceTypeIdentifier")]
-          if phones:
-              device_type = phones[0]["deviceTypeIdentifier"]
-          else:
-              types = json.loads(simctl("list", "devicetypes", "-j"))["devicetypes"]
-              device_type = next(t["identifier"] for t in reversed(types) if t["name"].startswith("iPhone"))
-          print(simctl("create", "JXPagingView-CI", device_type, runtime["identifier"]).strip())
-          PYTHON
+          import os
+          import sys
+
+          with open(sys.argv[1]) as file:
+              runtimes = json.load(file)["runtimes"]
+          version = os.environ["EXPECTED_IOS"]
+          identifier = "com.apple.CoreSimulator.SimRuntime.iOS-" + version.replace(".", "-")
+          if not any(r["identifier"] == identifier and r["version"] == version and r["isAvailable"] for r in runtimes):
+              raise SystemExit(f"Required iOS {version} Simulator runtime is unavailable")
+          print(identifier)
+          PY
           )"
+          simulator_id="$(xcrun simctl create JXPagingView-CI "$DEVICE_TYPE" "$runtime")"
           echo "id=$simulator_id" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$simulator_id"
           xcrun simctl bootstatus "$simulator_id" -b
-      - name: Test Swift 6 library with complete concurrency checks
+      - name: Test library, UIKit Demo and Swift consumers
         shell: bash
-        run: |
-          set -o pipefail
-          scripts/test-ios.sh '${{ steps.simulator.outputs.id }}' \
-            "$RUNNER_TEMP/Library-DerivedData" -- \
-            -resultBundlePath "$RUNNER_TEMP/diagnostics/Library.xcresult" \
-            SWIFT_STRICT_CONCURRENCY=complete \
-            2>&1 | tee "$RUNNER_TEMP/diagnostics/library.log"
-      - name: Compile Swift 5 and Swift 6 public consumers
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -o pipefail
-          scripts/check-consumer.sh "$RUNNER_TEMP/diagnostics/Consumers" \
-            2>&1 | tee "$RUNNER_TEMP/diagnostics/consumers.log"
-      - name: Reject concurrency warning diagnostics
-        if: always()
-        shell: bash
-        run: |
-          shopt -s nullglob
-          logs=("$RUNNER_TEMP/diagnostics/"*.log "$RUNNER_TEMP/diagnostics/Consumers/"*.log)
-          if [[ ${#logs[@]} -gt 0 ]]; then
-            scripts/check-concurrency-diagnostics.sh "${logs[@]}"
-          fi
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+          CODEX_CACHE_DIR: ${{ runner.temp }}/JXPagingView-Build
+        run: scripts/verify-release.sh "$SIMULATOR_ID" "$RUNNER_TEMP/diagnostics/release"
       - name: Delete dedicated Simulator
         if: ${{ always() && steps.simulator.outputs.id != '' }}
         shell: bash
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
         run: |
-          xcrun simctl shutdown '${{ steps.simulator.outputs.id }}' || true
-          xcrun simctl delete '${{ steps.simulator.outputs.id }}'
-      - name: Save diagnostics and result bundles
+          xcrun simctl shutdown "$SIMULATOR_ID" || true
+          xcrun simctl delete "$SIMULATOR_ID"
+      - name: Save logs and result bundles
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: JXPagingView-diagnostics
-          path: |
-            ${{ runner.temp }}/diagnostics
-            !${{ runner.temp }}/diagnostics/Consumers/**/DerivedData/**
-          if-no-files-found: warn
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/diagnostics
+          if-no-files-found: error
           retention-days: 14

@@ -44,6 +44,7 @@ public protocol JXPagingSmoothViewDelegate {
 }
 
 
+/// 让各列表共同承载同一表头，并在横向切页时同步表头位置。
 open class JXPagingSmoothView: UIView {
     public private(set) var listDict = [Int : JXPagingSmoothViewListViewDelegate]()
     public let listCollectionView: JXPagingSmoothCollectionView
@@ -77,13 +78,16 @@ open class JXPagingSmoothView: UIView {
         listCollectionView = JXPagingSmoothCollectionView(frame: CGRect.zero, collectionViewLayout: layout)
         super.init(frame: CGRect.zero)
 
+        accessibilityIdentifier = "JXPagingSmoothView"
+        pagingHeaderContainerView.accessibilityIdentifier = "JXPagingSmoothView.headerContainer"
+        listCollectionView.accessibilityIdentifier = "JXPagingSmoothView.horizontalScrollView"
         listCollectionView.dataSource = self
         listCollectionView.delegate = self
         listCollectionView.isPagingEnabled = true
         listCollectionView.bounces = false
         listCollectionView.showsHorizontalScrollIndicator = false
         listCollectionView.scrollsToTop = false
-        listCollectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: cellIdentifier)
+        listCollectionView.register(JXPagingListCell.self, forCellWithReuseIdentifier: cellIdentifier)
         if #available(iOS 10.0, *) {
             listCollectionView.isPrefetchingEnabled = false
         }
@@ -98,6 +102,7 @@ open class JXPagingSmoothView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// 释放旧列表的滚动观察，并按默认选中索引重建分页。
     public func reloadData() {
         guard let dataSource = dataSource else { return }
         currentListScrollView = nil
@@ -309,6 +314,7 @@ extension JXPagingSmoothView: UICollectionViewDataSource, UICollectionViewDelega
     public func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         guard let dataSource = dataSource else { return UICollectionViewCell(frame: CGRect.zero) }
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: cellIdentifier, for: indexPath)
+        (cell as? JXPagingListCell)?.updateAccessibilityIdentifier("JXPagingSmoothView.cell.\(indexPath.item)")
         var list = listDict[indexPath.item]
         if list == nil {
             list = dataSource.pagingView(self, initListAtIndex: indexPath.item)
