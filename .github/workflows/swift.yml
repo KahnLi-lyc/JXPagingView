@@ -15,13 +15,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-15-intel
             xcode_app: Xcode_26.0.1.app
             xcode_version: 26.0.1
             ios_version: '26.0'
             device_type: iPhone-17-Pro
             artifact: JXPagingView-xcode-26-0-1-ios-26-0
-          - runner: macos-15
+          - runner: macos-15-intel
             xcode_app: Xcode_16.app
             xcode_version: '16.0'
             ios_version: '18.0'
