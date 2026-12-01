@@ -10,7 +10,7 @@ permissions:
 jobs:
   ios:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +76,7 @@ jobs:
           echo "version=$runtime_version" >> "$GITHUB_OUTPUT"
       - name: Boot a dedicated Simulator
         id: simulator
-        timeout-minutes: 8
+        timeout-minutes: 16
         shell: bash
         env:
           RUNTIME_ID: ${{ steps.runtime.outputs.id }}
