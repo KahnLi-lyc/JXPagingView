@@ -43,16 +43,15 @@ public protocol JXPagingSmoothViewDelegate {
     @objc optional func pagingSmoothViewDidScroll(_ scrollView: UIScrollView)
 }
 
-
 /// 让各列表共同承载同一表头，并在横向切页时同步表头位置。
 open class JXPagingSmoothView: UIView {
-    public private(set) var listDict = [Int : JXPagingSmoothViewListViewDelegate]()
+    public private(set) var listDict = [Int: JXPagingSmoothViewListViewDelegate]()
     public let listCollectionView: JXPagingSmoothCollectionView
     public var defaultSelectedIndex: Int = 0
     public weak var delegate: JXPagingSmoothViewDelegate?
 
     weak var dataSource: JXPagingSmoothViewDataSource?
-    var listHeaderDict = [Int : UIView]()
+    var listHeaderDict = [Int: UIView]()
     var isSyncListContentOffsetEnabled: Bool = false
     let pagingHeaderContainerView: UIView
     var currentPagingHeaderContainerViewY: CGFloat = 0
@@ -129,7 +128,7 @@ open class JXPagingSmoothView: UIView {
         pagingHeaderContainerView.frame = CGRect(x: 0, y: 0, width: bounds.size.width, height: heightForPagingHeaderContainerView)
         pagingHeader.frame = CGRect(x: 0, y: 0, width: bounds.size.width, height: heightForPagingHeader)
         pinHeader.frame = CGRect(x: 0, y: heightForPagingHeader, width: bounds.size.width, height: heightForPinHeader)
-        listCollectionView.setContentOffset(CGPoint(x: listCollectionView.bounds.size.width*CGFloat(defaultSelectedIndex), y: 0), animated: false)
+        listCollectionView.setContentOffset(CGPoint(x: listCollectionView.bounds.size.width * CGFloat(defaultSelectedIndex), y: 0), animated: false)
         listCollectionView.reloadData()
 
         if dataSource.numberOfLists(in: self) == 0 {
@@ -137,7 +136,7 @@ open class JXPagingSmoothView: UIView {
             addSubview(singleScrollView!)
             singleScrollView?.addSubview(pagingHeader)
             singleScrollView?.contentSize = CGSize(width: bounds.size.width, height: heightForPagingHeader)
-        }else if singleScrollView != nil {
+        } else if singleScrollView != nil {
             singleScrollView?.removeFromSuperview()
             singleScrollView = nil
         }
@@ -178,7 +177,7 @@ open class JXPagingSmoothView: UIView {
                 pagingHeaderContainerView.frame.origin.y = 0
                 header?.addSubview(pagingHeaderContainerView)
             }
-        }else {
+        } else {
             if pagingHeaderContainerView.superview != self {
                 pagingHeaderContainerView.frame.origin.y = -heightForPagingHeader
                 addSubview(pagingHeaderContainerView)
@@ -195,10 +194,10 @@ open class JXPagingSmoothView: UIView {
         }
     }
 
-    //MARK: - KVO
+    // MARK: - KVO
 
     // Keep the open KVO hook: typed observations still dispatch through subclass overrides.
-    nonisolated open override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey : Any]?, context: UnsafeMutableRawPointer?) {
+    nonisolated open override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
         if keyPath == "contentOffset" || keyPath == "contentSize" {
             // UIKit scroll state must be mutated on the main thread. KVO is synchronous.
             precondition(Thread.isMainThread, "Observe UIKit scroll views on the main thread")
@@ -250,7 +249,7 @@ open class JXPagingSmoothView: UIView {
         }
     }
 
-    //MARK: - Private
+    // MARK: - Private
     func listHeader(for listScrollView: UIScrollView) -> UIView? {
         for (index, list) in listDict {
             if list.listScrollView() == listScrollView {
@@ -361,13 +360,13 @@ extension JXPagingSmoothView: UICollectionViewDataSource, UICollectionViewDelega
 
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
         delegate?.pagingSmoothViewDidScroll?(scrollView)
-        let indexPercent = scrollView.contentOffset.x/scrollView.bounds.size.width
-        let index = Int(scrollView.contentOffset.x/scrollView.bounds.size.width)
+        let indexPercent = scrollView.contentOffset.x / scrollView.bounds.size.width
+        let index = Int(scrollView.contentOffset.x / scrollView.bounds.size.width)
         let listScrollView = listDict[index]?.listScrollView()
         if (indexPercent - CGFloat(index) == 0) && index != currentIndex && !(scrollView.isDragging || scrollView.isDecelerating) && listScrollView?.contentOffset.y ?? 0 <= -heightForPinHeader {
             horizontalScrollDidEnd(at: index)
-        }else {
-            //左右滚动的时候，就把listHeaderContainerView添加到self，达到悬浮在顶部的效果
+        } else {
+            // 左右滚动的时候，就把listHeaderContainerView添加到self，达到悬浮在顶部的效果
             if pagingHeaderContainerView.superview != self {
                 pagingHeaderContainerView.frame.origin.y = currentPagingHeaderContainerViewY
                 addSubview(pagingHeaderContainerView)
@@ -380,13 +379,13 @@ extension JXPagingSmoothView: UICollectionViewDataSource, UICollectionViewDelega
 
     public func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate {
-            let index = Int(scrollView.contentOffset.x/scrollView.bounds.size.width)
+            let index = Int(scrollView.contentOffset.x / scrollView.bounds.size.width)
             horizontalScrollDidEnd(at: index)
         }
     }
 
     public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        let index = Int(scrollView.contentOffset.x/scrollView.bounds.size.width)
+        let index = Int(scrollView.contentOffset.x / scrollView.bounds.size.width)
         horizontalScrollDidEnd(at: index)
     }
 }

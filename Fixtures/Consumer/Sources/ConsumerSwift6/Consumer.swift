@@ -50,7 +50,7 @@ final class PagingDelegate: NSObject, JXPagingViewDelegate, JXPagingListContaine
     }
     func pagingSmoothViewDidScroll(_ scrollView: UIScrollView) { _ = scrollView.contentOffset }
     func mainTableViewGestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+                                        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
 
 @MainActor

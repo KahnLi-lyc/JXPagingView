@@ -112,3 +112,12 @@ jobs:
           path: ${{ runner.temp }}/diagnostics
           if-no-files-found: error
           retention-days: 14
+
+  lint:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: SwiftFormat (lint)
+        run: scripts/swiftformat.sh --lint
+        env:
+          SWIFTFORMAT_CACHE_DIR: ${{ runner.temp }}/swiftformat

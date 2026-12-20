@@ -36,6 +36,14 @@ list container's logical index in sync. This fork preserves upstream paging and
 layout behavior; text direction and any visual mirroring belong to the host's
 layout policy.
 
+## SwiftFormat
+
+Run `scripts/swiftformat.sh --lint` to check the library, tests, UIKit Demo, and
+Swift consumer fixtures with SwiftFormat 0.64.8. The local and CI checks use
+the same pinned macOS release, verify its SHA-256 and binary version, and
+preserve upstream source headers. The download cache defaults to `.build/swiftformat`
+and can be overridden with `SWIFTFORMAT_CACHE_DIR`.
+
 ## Verification
 
 Use Xcode with a dedicated booted iOS Simulator:

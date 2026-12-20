@@ -104,7 +104,7 @@ final class PagingController: UIViewController, JXPagingViewDelegate {
         if pages.arrangedSubviews.isEmpty {
             pages.distribution = .fillEqually
             pages.backgroundColor = .systemBackground
-            for index in 0..<3 {
+            for index in 0 ..< 3 {
                 let button = UIButton(configuration: .plain(), primaryAction: UIAction { [weak self] _ in
                     self?.selectPage(index)
                 })

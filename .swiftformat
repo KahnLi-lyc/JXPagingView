@@ -1,0 +1,7 @@
+# SwiftFormat configuration for JXPagingView
+--swiftversion 6.0
+--indent 4
+--linebreaks lf
+--header ignore
+--rules linebreaks,indent,trailingSpace,consecutiveBlankLines,consecutiveSpaces,spaceAroundBraces,spaceInsideBraces,spaceAroundParens,spaceInsideParens,spaceAroundBrackets,spaceInsideBrackets,spaceAroundOperators,spaceAroundComments,spaceInsideComments,linebreakAtEndOfFile
+--exclude .build,.swiftpm,DerivedData

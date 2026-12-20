@@ -43,7 +43,7 @@ final class ConcurrencyLifecycleTests: XCTestCase {
         old.scroll.contentSize.height = 1
         XCTAssertTrue(paging.currentListScrollView === current)
         XCTAssertEqual(old.scroll.contentSize.height, 1)
-        for _ in 0..<3 { paging.reloadData(); paging.listCollectionView.layoutIfNeeded() }
+        for _ in 0 ..< 3 { paging.reloadData(); paging.listCollectionView.layoutIfNeeded() }
     }
 
     func testSmoothReleaseInvalidatesObservationWhileListSurvives() throws {

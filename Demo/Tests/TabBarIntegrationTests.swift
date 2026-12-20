@@ -19,7 +19,7 @@ final class TabBarIntegrationTests: XCTestCase {
         let (host, tabs, window) = try mount(collection: collection, refresh: refresh, manual: manual)
         defer { window.isHidden = true }
         #if !JX_PAGING_BASELINE
-        host.paging.setTabBarScrollEdgeHost(host)
+            host.paging.setTabBarScrollEdgeHost(host)
         #endif
         await layout(window)
         for index in [1, 2, 0, 1] {
@@ -34,7 +34,7 @@ final class TabBarIntegrationTests: XCTestCase {
             XCTAssertTrue(tabs.tabBar.isTranslucent)
             XCTAssertGreaterThan(viewport.maxY, bar.minY + 10, "The viewport must extend behind the tab bar")
             XCTAssertLessThanOrEqual(lastRow.maxY, bar.minY + 1,
-                "Page \(index + 1): last row \(lastRow.maxY), bar top \(bar.minY), adjusted inset \(table.adjustedContentInset.bottom)")
+                                     "Page \(index + 1): last row \(lastRow.maxY), bar top \(bar.minY), adjusted inset \(table.adjustedContentInset.bottom)")
         }
     }
 
@@ -154,7 +154,7 @@ final class TabBarIntegrationTests: XCTestCase {
     }
 
     private func layout(_ window: UIWindow) async {
-        for _ in 0..<3 {
+        for _ in 0 ..< 3 {
             window.layoutIfNeeded()
             await Task.yield()
         }

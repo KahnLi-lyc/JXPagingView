@@ -25,6 +25,7 @@ visual layout, interactive gesture policy, or integration behavior.
 ## Reproduce
 
 ```sh
+scripts/swiftformat.sh --lint
 scripts/test-ios.sh <dedicated-booted-simulator-uuid>
 xcodebuild -scheme JXPagingView \
   -destination 'generic/platform=iOS Simulator' \
